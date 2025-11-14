@@ -91,6 +91,7 @@ export default function concaveman(points, concavity, lengthThreshold) {
 function findCandidate(tree, a, b, c, d, maxDist, segTree) {
     const queue = new Queue([], compareDist);
     let node = tree.data;
+    const checkedNodes = [];
 
     // search through the point R-tree with a depth-first search using a priority queue
     // in the order of distance to the edge (b, c)
@@ -117,7 +118,13 @@ function findCandidate(tree, a, b, c, d, maxDist, segTree) {
             const d1 = sqSegDist(p, c, d);
             if (item.dist < d0 && item.dist < d1 &&
                 noIntersections(b, p, segTree) &&
-                noIntersections(c, p, segTree)) return p;
+                noIntersections(c, p, segTree) &&
+                noExteriorPoints(b, c, p, checkedNodes)
+            ) {
+                return p; 
+            } else {
+                checkedNodes.push(p);
+            }
         }
 
         node = queue.pop();
@@ -175,6 +182,20 @@ function intersects(p1, q1, p2, q2) {
     return p1 !== q2 && q1 !== p2 &&
         cross(p1, q1, p2) > 0 !== cross(p1, q1, q2) > 0 &&
         cross(p2, q2, p1) > 0 !== cross(p2, q2, q1) > 0;
+}
+
+// check if any previous points fall outside the hull with the new edges
+function noExteriorPoints(b, c, p, points) {
+    for (let i = 0; i < points.length; i++) {
+        const pt = points[i];
+        const o1 = cross(b, p, pt);
+        const o2 = cross(p, c, pt);
+        const o3 = cross(c, b, pt);
+        if (((o1 > 0 === o2 > 0) && (o1 !== 0)) && ((o2 > 0 === o3 > 0) && (o2 !== 0))) {
+            return false;
+        }
+    }
+    return true;
 }
 
 // update the bounding box of a node's edge
