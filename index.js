@@ -2,7 +2,7 @@
 import RBush from 'rbush';
 import Queue from 'tinyqueue';
 import pointInPolygon from 'point-in-polygon';
-import {orient2d} from 'robust-predicates';
+import {orient2d, orient2dfast} from 'robust-predicates';
 
 export default function concaveman(points, concavity, lengthThreshold) {
     // a relative measure of concavity; higher value means simpler hull
@@ -118,10 +118,14 @@ function findCandidate(tree, a, b, c, d, maxDist, segTree) {
             const d1 = sqSegDist(p, c, d);
             if (item.dist < d0 && item.dist < d1 &&
                 noIntersections(b, p, segTree) &&
-                noIntersections(c, p, segTree) &&
-                noExteriorPoints(b, c, p, checkedNodes)
+                noIntersections(c, p, segTree)
             ) {
-                return p; 
+                const previous_point = previousPointOutside(b, c, p, checkedNodes);
+                if (previous_point) {
+                    return previous_point;
+                } else {
+                    return p;
+                } 
             } else {
                 checkedNodes.push(p);
             }
@@ -184,18 +188,19 @@ function intersects(p1, q1, p2, q2) {
         cross(p2, q2, p1) > 0 !== cross(p2, q2, q1) > 0;
 }
 
-// check if any previous points fall outside the hull with the new edges
-function noExteriorPoints(b, c, p, points) {
+// check if any previous points fall outside the hull with the new edges and return the point if so
+function previousPointOutside(a, b, p, points) {
     for (let i = 0; i < points.length; i++) {
         const pt = points[i];
-        const o1 = cross(b, p, pt);
-        const o2 = cross(p, c, pt);
-        const o3 = cross(c, b, pt);
-        if (((o1 > 0 === o2 > 0) && (o1 !== 0)) && ((o2 > 0 === o3 > 0) && (o2 !== 0))) {
-            return false;
-        }
+        const o1 = orient2dfast(a[0], a[1], b[0], b[1], pt[0], pt[1]);
+        const o2 = orient2dfast(b[0], b[1], p[0], p[1], pt[0], pt[1]);
+        const o3 = orient2dfast(p[0], p[1], a[0], a[1], pt[0], pt[1]);
+        if (((o1 > 0 === o2 > 0) && (o1 !== 0)) && 
+            ((o2 > 0 === o3 > 0) && (o2 !== 0))) {
+                return pt;
+            }
     }
-    return true;
+    return null;
 }
 
 // update the bounding box of a node's edge
